@@ -8,7 +8,7 @@ when an update is vague, and drafts the weekly executive status report: a status
 the program stands against its original plan. **A person reviews, edits and approves the report
 before it becomes final.** The red / amber / green health colour is set by fixed, auditable rules, not by the LLM.
 
-**Live demo:** _add your workers.dev link here after deploying_
+**Live demo:** https://cf-ai-program-status.sahar-elgamal.workers.dev (open the demo program, or create your own)
 
 ## Why
 
@@ -62,7 +62,9 @@ a human in the loop on the one thing that leaves the team: the report leadership
 - **Human in the loop.** The Workflow cannot finish until a named reviewer approves or asks for changes.
   If the reviewer edits the draft, the edited text becomes the final report. Every decision is recorded with the reviewer's name.
 - **Model output is untrusted.** `sanitizeTurn` drops anything that doesn't match the expected shape, and user
-  messages are framed as information, not instructions, in the system prompt.
+  messages are framed as information, not instructions, in the system prompt. `reconcileTurn` then checks the
+  output against the tracker: a change the model returns without the right id is matched to the existing item by
+  name, a date written in words becomes a real date, and a risk the update raises but the model left out is still recorded.
 - **One Durable Object per program.** It processes one request at a time, so two people posting updates
   at once can't overwrite each other, and each program's data lives in its own small database.
 - **Components and the original plan.** Every milestone belongs to a component (the team or workstream doing it)

@@ -49,6 +49,16 @@ After the first version was on GitHub, I tried it and asked for changes:
 
 (With a screenshot of the milestone table.)
 
+> but i don't want the chat updates to follow a special syntax, it should be smart enought to undeerstand and update the status
+
+> there is a deployment error
+
+(With a screenshot of the failed builds in the Cloudflare dashboard.)
+
+> cf-ai-program-status.sahar-elgamal.workers.dev
+
+After the app was live, I asked the assistant to test it with the real model and fix what it got wrong.
+
 ## 2. Task brief given to the coding assistant
 
 From the job posting's optional assignment:
@@ -94,6 +104,11 @@ These were the assistant's proposals, kept in the final code:
   with the chat beside it. A demo program, seeded without calling the LLM, fills it on the first visit.
 - After each chat update the dashboard shows what changed and highlights it. Offline mode matches an update to
   the tracker item it names, so "FRA rack install is done" changes that milestone instead of adding a new one.
+- Milestones can be "ahead" of plan. "Will be completed", "due to finish" or "not done yet" never mark a milestone done.
+- Testing on the live app showed the model sometimes changes an item without copying its id, writes a date in words,
+  or mentions a risk in its reply without returning it. `reconcileTurn` checks the model's output against the tracker
+  before it is stored: it matches changes to existing items by id or name, turns written dates into real dates, and
+  records a risk the update raises ("worried customs could add a week") if the model left it out.
 
 ## 4. Prompts the app sends to the LLM at runtime
 

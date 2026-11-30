@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idFor, mockTurn, reconcileTurn, sanitizeTurn } from "../src/llm";
+import { idFor, missedRisks, mockTurn, reconcileTurn, sanitizeTurn } from "../src/llm";
 
 describe("sanitizeTurn (model output is never trusted as-is)", () => {
   it("keeps the ahead status", () => {
@@ -122,6 +122,23 @@ describe("reconcileTurn (ties the real model's output back to the tracker)", () 
   it("keeps a genuinely new milestone new", () => {
     const t = reconcileTurn(turn([{ name: "AMS rack install", status: "on_track" }]), program, "AMS rack install starts, due Dec 20", TODAY);
     expect(t.milestones[0].id).toBeUndefined();
+  });
+
+  it("records a risk the model mentioned but left out", () => {
+    const text = "bad news, the power feed work got bumped by the electrician, now looking at Dec 13. also worried customs paperwork on the last racks could add another week, we're pre-filing everything to get ahead of it";
+    const t = reconcileTurn(turn([{ name: "Power feed upgrade FRA", due: "2026-12-13", status: "at_risk" }]), program, text, TODAY, "Marco");
+    expect(t.risks).toHaveLength(1);
+    expect(t.risks[0]).toMatchObject({
+      description: "Customs paperwork on the last racks could add another week",
+      severity: "medium", owner: "Marco", mitigation: "We're pre-filing everything to get ahead of it.",
+    });
+    expect(t.reply).toContain("Recorded a new risk");
+  });
+
+  it("adds no risk when the update has no worry in it, or the model already recorded one", () => {
+    expect(missedRisks("FRA rack install is done", program, "Marco")).toEqual([]);
+    const t = reconcileTurn(turn([], [{ description: "Customs paperwork delay", severity: "medium" }]), program, "worried customs paperwork could add a week", TODAY, "Marco");
+    expect(t.risks).toHaveLength(1);
   });
 
   it("matches an existing risk by name", () => {
