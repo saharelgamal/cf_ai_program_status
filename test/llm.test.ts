@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { idFor, missedRisks, mockTurn, reconcileTurn, sanitizeTurn } from "../src/llm";
+import { idFor, missedRisks, mockTurn, reconcileTurn, reportPrompt, sanitizeTurn } from "../src/llm";
+import { computeHealth } from "../src/status";
 
 describe("sanitizeTurn (model output is never trusted as-is)", () => {
   it("keeps the ahead status", () => {
@@ -144,5 +145,24 @@ describe("reconcileTurn (ties the real model's output back to the tracker)", () 
   it("matches an existing risk by name", () => {
     const t = reconcileTurn(turn([], [{ description: "Rack vendor capacity in FRA", mitigation: "Second vendor booked." }]), program, "", TODAY);
     expect(t.risks[0].id).toBe("rack-vendor-capacity-in-fra");
+  });
+});
+
+describe("reportPrompt", () => {
+  it("lists each component's milestones by current status, so done and ahead can't be mixed up", () => {
+    const p = {
+      name: "Demo",
+      milestones: [
+        { id: "a", name: "Canary rollout", component: "Network", owner: "Priya", due: "2026-11-12", baselineDue: "2026-11-12", status: "done", note: "", updatedAt: "2026-11-27T00:00:00Z" },
+        { id: "b", name: "Backbone upgrade", component: "Network", owner: "Priya", due: "2026-12-04", baselineDue: "2026-12-16", status: "ahead", note: "", updatedAt: "2026-11-30T00:00:00Z" },
+        { id: "c", name: "Peering turn-up", component: "Network", owner: "Jonas", due: "2026-12-30", baselineDue: "2026-12-30", status: "done", note: "Ports ordered.", updatedAt: "2026-11-30T00:00:00Z" },
+      ],
+      risks: [],
+      dependencies: [],
+    } as never;
+    const text = reportPrompt(p, computeHealth(p, new Date("2026-11-30T12:00:00Z")), [], "2026-11-30");
+    expect(text).toContain("done: Canary rollout, Peering turn-up");
+    expect(text).toContain("ahead of schedule: Backbone upgrade");
+    expect(text).toMatch(/call a milestone done only if it is listed as done/);
   });
 });

@@ -364,7 +364,12 @@ function componentFacts(p: ProgramSnapshot, health: Health): string {
         .filter((m) => (m.component || GENERAL) === c.name)
         .map((m) => `    - ${m.name}: ${m.status.replace("_", " ")}, due ${dueVsPlan(m.due, m.baselineDue)}, owner ${m.owner || "?"}${m.note ? `. ${m.note}` : ""}`);
       const counts = c.milestones ? `${c.done} of ${c.milestones} milestones done, ${c.slipped} slipped against plan` : "no milestones yet";
-      return [`- ${c.name}: ${c.rag}. ${counts}. Why: ${c.reasons.join("; ")}`, ...ms].join("\n");
+      // One line per status, so the model can't mix up which milestone is done and which is still open.
+      const byStatus = MILESTONE_STATUSES.map((st) => {
+        const names = p.milestones.filter((m) => (m.component || GENERAL) === c.name && m.status === st).map((m) => m.name);
+        return names.length ? `    ${STATUS_WORDS[st]}: ${names.join(", ")}` : "";
+      }).filter(Boolean);
+      return [`- ${c.name}: ${c.rag}. ${counts}. Why: ${c.reasons.join("; ")}`, ...byStatus, "    Details:", ...ms].join("\n");
     })
     .join("\n");
 }
@@ -376,7 +381,8 @@ export function reportPrompt(p: ProgramSnapshot, health: Health, recentUpdates: 
 Overall health, set by rules (copy it exactly, do not change it): ${health.overall}
 Why: ${health.reasons.join("; ")}
 
-Each component (team or workstream), with its colour set by the same rules. Copy each colour exactly:
+Each component (team or workstream), with its colour set by the same rules. Copy each colour exactly.
+The status shown for each milestone is its current status. It overrides older updates and notes: call a milestone done only if it is listed as done.
 ${componentFacts(p, health) || "(no milestones yet)"}
 
 Against the original plan (computed, copy the numbers exactly): ${plan.summary}
@@ -393,7 +399,7 @@ Format, plain text, under 350 words, for a VP audience, in exactly this order:
 Overall: ${health.overall}
 
 Status by component:
-One short paragraph per component, starting "<Component> (<colour>):". Say what is done, what is ahead of plan, what is moving,
+One short paragraph per component, starting "<Component> (<colour>):". Name the milestones that are done, then the ones ahead of plan, then what is moving,
 what slipped against its original date and why, and the recovery plan if the updates give one.
 
 Overall against the original plan:

@@ -109,6 +109,8 @@ These were the assistant's proposals, kept in the final code:
   or mentions a risk in its reply without returning it. `reconcileTurn` checks the model's output against the tracker
   before it is stored: it matches changes to existing items by id or name, turns written dates into real dates, and
   records a risk the update raises ("worried customs could add a week") if the model left it out.
+- The first live report called a finished milestone "on track" and an ahead one "completed". The report prompt now lists each
+  component's milestones grouped by current status and says that status overrides older updates and notes.
 
 ## 4. Prompts the app sends to the LLM at runtime
 
