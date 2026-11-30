@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idFor, mockTurn, sanitizeTurn } from "../src/llm";
+import { idFor, mockTurn, reconcileTurn, sanitizeTurn } from "../src/llm";
 
 describe("sanitizeTurn (model output is never trusted as-is)", () => {
   it("keeps the ahead status", () => {
@@ -88,5 +88,44 @@ describe("sanitizeTurn: components and original dates", () => {
     });
     expect(t.milestones[0]).toMatchObject({ component: "Network", due: "2026-12-20", originalDue: undefined });
     expect(t.risks[0].component).toBe("Hardware");
+  });
+});
+
+describe("reconcileTurn (ties the real model's output back to the tracker)", () => {
+  const program = {
+    name: "Demo",
+    milestones: [
+      { id: "backbone-upgrade-fra-ams", name: "Backbone upgrade FRA–AMS", component: "Network", owner: "Priya", due: "2026-12-23", baselineDue: "2026-12-16", status: "at_risk", note: "", updatedAt: "" },
+      { id: "fra-rack-install-24-racks", name: "FRA rack install (24 racks)", component: "DC ops", owner: "Marco", due: "2027-01-14", baselineDue: "2026-12-09", status: "at_risk", note: "", updatedAt: "" },
+    ],
+    risks: [{ id: "rack-vendor-capacity-in-fra", description: "Rack vendor capacity in FRA", component: "DC ops", severity: "medium", owner: "Marco", mitigation: "", status: "open", updatedAt: "" }],
+    dependencies: [],
+  } as never;
+  const TODAY = "2026-11-30";
+  const turn = (milestones: unknown[], risks: unknown[] = []) => sanitizeTurn({ reply: "ok", milestones, risks }, TODAY);
+
+  it.each([
+    ["no id", { name: "Backbone upgrade FRA–AMS", status: "ahead" }],
+    ["id in brackets", { id: "[backbone-upgrade-fra-ams]", name: "Backbone upgrade FRA-AMS", status: "ahead" }],
+    ["made-up id", { id: "m3", name: "Backbone upgrade", status: "ahead" }],
+    ["shorter name", { name: "backbone upgrade", status: "ahead" }],
+  ])("matches an existing milestone with %s", (_label, m) => {
+    const t = reconcileTurn(turn([m]), program, "good news on the backbone, we'll wrap it up by Dec 4", TODAY);
+    expect(t.milestones[0]).toMatchObject({ id: "backbone-upgrade-fra-ams", status: "ahead", due: "2026-12-04" });
+  });
+
+  it("reads a due date the model wrote in words", () => {
+    const t = reconcileTurn(turn([{ id: "backbone-upgrade-fra-ams", name: "Backbone upgrade FRA–AMS", due: "Dec 4" }]), program, "", TODAY);
+    expect(t.milestones[0].due).toBe("2026-12-04");
+  });
+
+  it("keeps a genuinely new milestone new", () => {
+    const t = reconcileTurn(turn([{ name: "AMS rack install", status: "on_track" }]), program, "AMS rack install starts, due Dec 20", TODAY);
+    expect(t.milestones[0].id).toBeUndefined();
+  });
+
+  it("matches an existing risk by name", () => {
+    const t = reconcileTurn(turn([], [{ description: "Rack vendor capacity in FRA", mitigation: "Second vendor booked." }]), program, "", TODAY);
+    expect(t.risks[0].id).toBe("rack-vendor-capacity-in-fra");
   });
 });

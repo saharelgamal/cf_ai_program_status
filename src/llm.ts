@@ -102,8 +102,9 @@ ${stateForPrompt(p)}
 
 How to work:
 1. Extract only what the latest message says about milestones, risks and dependencies.
-   To update an existing item, reuse its id in brackets. Never invent owners, dates or numbers.
-   Dates are YYYY-MM-DD. Turn everyday dates into one using today's date: "next Friday", "Dec 3",
+   To update an item already in the tracker, copy its id from the square brackets into "id" (without the
+   brackets) and keep its name. Only a new item gets no id. Never invent owners, dates or numbers.
+   Dates in "due", "originalDue" and "neededBy" are always YYYY-MM-DD. Turn everyday dates into one using today's date: "next Friday", "Dec 3",
    "early December" (the 7th), "mid December" (the 15th), "late December" (the 25th), "end of December" (the 31st).
    A month that has already passed this year means next year.
    If the message is a short answer to your last question (for example just "mid December"), apply it to the item you asked about.
@@ -215,7 +216,9 @@ export async function runTurn(
     result = await env.AI.run(MODEL, { messages, temperature: 0.2, max_tokens: 900 } as never);
   }
 
-  return sanitizeTurn(parseJson((result as { response?: unknown }).response));
+  const last = history[history.length - 1]?.content ?? "";
+  const userText = last.startsWith(`${speaker}: `) ? last.slice(speaker.length + 2) : last;
+  return reconcileTurn(sanitizeTurn(parseJson((result as { response?: unknown }).response), today), program, userText, today);
 }
 
 /** Workers AI may return the JSON already parsed, or as a string. Accept both. */
@@ -240,21 +243,25 @@ const str = (v: unknown, max = 200): string | undefined =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined =>
   allowed.includes(v as T) ? (v as T) : undefined;
-const date = (v: unknown): string | undefined =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
+/** A YYYY-MM-DD date. With today's date, everyday dates the model left in words ("Dec 4") are read too. */
+const date = (v: unknown, today?: string): string | undefined => {
+  if (typeof v !== "string") return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
+  return today ? normalizeDates(v, today).match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] : undefined;
+};
 const list = (v: unknown): Array<Record<string, unknown>> =>
   Array.isArray(v) ? v.filter((x) => x && typeof x === "object").slice(0, 20) : [];
 
 /** Never trust model output blindly: keep only well-formed fields with allowed values. */
-export function sanitizeTurn(raw: unknown): TurnResult {
+export function sanitizeTurn(raw: unknown, today?: string): TurnResult {
   const obj = (raw ?? {}) as Record<string, unknown>;
   return {
     reply: str(obj.reply, 2000) ?? "Sorry, I couldn't process that. Could you say it another way?",
     milestones: list(obj.milestones).flatMap((m) => {
       const name = str(m.name, 120);
       return name
-        ? [{ id: str(m.id, 60), name, component: str(m.component, 60), owner: str(m.owner, 80), due: date(m.due),
-             originalDue: date(m.originalDue),
+        ? [{ id: str(m.id, 60), name, component: str(m.component, 60), owner: str(m.owner, 80), due: date(m.due ?? m.dueDate ?? m.due_date ?? m.newDue, today),
+             originalDue: date(m.originalDue ?? m.original_due ?? m.baselineDue, today),
              status: oneOf(m.status, MILESTONE_STATUSES), note: str(m.note, 300) }]
         : [];
     }),
@@ -268,10 +275,45 @@ export function sanitizeTurn(raw: unknown): TurnResult {
     dependencies: list(obj.dependencies).flatMap((d) => {
       const description = str(d.description, 300);
       return description
-        ? [{ id: str(d.id, 60), description, team: str(d.team, 80), neededBy: date(d.neededBy),
+        ? [{ id: str(d.id, 60), description, team: str(d.team, 80), neededBy: date(d.neededBy ?? d.needed_by ?? d.due, today),
              status: oneOf(d.status, ["open", "resolved"] as const) }]
         : [];
     }),
+  };
+}
+
+/**
+ * Ties the model's changes back to the tracker. The model sometimes invents an id, or leaves it out,
+ * for an item that already exists; that would add a duplicate row. Match by id, then by name.
+ * It also sometimes says a date in its reply but leaves "due" empty: take the one date the update gives.
+ */
+export function reconcileTurn(turn: TurnResult, p: ProgramSnapshot, userText: string, today: string): TurnResult {
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const resolve = (kind: Existing["kind"], items: Array<{ id: string; name: string }>, id: string | undefined, name: string) => {
+    const ids = new Set(items.map((i) => i.id));
+    if (id && ids.has(id)) return id;
+    const cleaned = id ? slugify(id.replace(/^\[|\]$/g, "")) : "";
+    if (cleaned && ids.has(cleaned)) return cleaned;
+    if (ids.has(slugify(name))) return slugify(name);
+    const same = items.find((i) => norm(i.name) === norm(name));
+    if (same) return same.id;
+    const close = matchExisting(name, p);
+    return close?.kind === kind ? close.id : id && !ids.has(id) ? undefined : id;
+  };
+  const milestones = turn.milestones.map((m) => ({
+    ...m,
+    id: resolve("milestone", p.milestones, m.id, m.name),
+  }));
+  const datesInUpdate = [...new Set(normalizeDates(userText, today).match(DATE_RE) ?? [])];
+  if (milestones.length === 1 && !milestones[0].due && milestones[0].status !== "done" && datesInUpdate.length === 1 &&
+      milestones[0].originalDue !== datesInUpdate[0]) {
+    milestones[0] = { ...milestones[0], due: datesInUpdate[0] };
+  }
+  return {
+    ...turn,
+    milestones,
+    risks: turn.risks.map((r) => ({ ...r, id: resolve("risk", p.risks.map((x) => ({ id: x.id, name: x.description })), r.id, r.description) })),
+    dependencies: turn.dependencies.map((d) => ({ ...d, id: resolve("dependency", p.dependencies.map((x) => ({ id: x.id, name: x.description })), d.id, d.description) })),
   };
 }
 
