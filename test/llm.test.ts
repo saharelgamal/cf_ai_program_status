@@ -166,3 +166,23 @@ describe("reportPrompt", () => {
     expect(text).toMatch(/call a milestone done only if it is listed as done/);
   });
 });
+
+describe("reconcileTurn and slips", () => {
+  const program = {
+    name: "Demo",
+    milestones: [{ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", component: "DC ops", owner: "Marco", due: "2026-12-06", baselineDue: "2026-12-06", status: "on_track", note: "", updatedAt: "" }],
+    risks: [], dependencies: [],
+  } as never;
+  const TODAY = "2026-11-30";
+  const t = (m: unknown) => sanitizeTurn({ reply: "ok", milestones: [m] }, TODAY);
+
+  it("marks a milestone at risk when its date moves later and the model left it on track", () => {
+    const r = reconcileTurn(t({ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", due: "2026-12-13", status: "on_track" }), program, "power feed got bumped to Dec 13", TODAY);
+    expect(r.milestones[0].status).toBe("at_risk");
+  });
+
+  it("keeps it on track when the writer says it still is", () => {
+    const r = reconcileTurn(t({ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", due: "2026-12-13" }), program, "moved to Dec 13, still on track overall", TODAY);
+    expect(r.milestones[0].status).toBeUndefined();
+  });
+});

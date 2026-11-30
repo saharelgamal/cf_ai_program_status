@@ -303,10 +303,16 @@ export function reconcileTurn(turn: TurnResult, p: ProgramSnapshot, userText: st
     const close = matchExisting(name, p);
     return close?.kind === kind ? close.id : id && !ids.has(id) ? undefined : id;
   };
-  const milestones = turn.milestones.map((m) => ({
-    ...m,
-    id: resolve("milestone", p.milestones, m.id, m.name),
-  }));
+  const saysOnTrack = /\b(?:still|remains?|stays?|back)\s+on\s+track\b|\bno impact\b/i.test(userText);
+  const milestones = turn.milestones.map((m) => {
+    const id = resolve("milestone", p.milestones, m.id, m.name);
+    const before = p.milestones.find((x) => x.id === id);
+    const due = m.due ?? before?.due;
+    const status = m.status ?? before?.status;
+    // A date pushed later is a slip: don't leave it "on track" unless the writer says it still is.
+    const slipped = before?.due && m.due && m.due > before.due && (status === "on_track" || status === "ahead") && !saysOnTrack;
+    return { ...m, id, ...(slipped && due ? { status: "at_risk" as const } : {}) };
+  });
   const datesInUpdate = [...new Set(normalizeDates(userText, today).match(DATE_RE) ?? [])];
   if (milestones.length === 1 && !milestones[0].due && milestones[0].status !== "done" && datesInUpdate.length === 1 &&
       milestones[0].originalDue !== datesInUpdate[0]) {
