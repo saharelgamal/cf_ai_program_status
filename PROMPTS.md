@@ -114,6 +114,7 @@ These were the assistant's proposals, kept in the final code:
 - The model moved a date later but left the milestone "on track". A later date now counts as a slip and marks the
   milestone at risk, unless the writer says it is still on track. When the model gives no new note for a changed
   milestone, the writer's own words become its note, so the tracker never shows an outdated one.
+  The chat reply is checked too, so a slip is never described as ahead of plan.
 
 ## 4. Prompts the app sends to the LLM at runtime
 

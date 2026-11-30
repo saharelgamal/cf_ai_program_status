@@ -191,6 +191,13 @@ describe("reconcileTurn and slips", () => {
     expect(r.milestones[0].note).toBe("Electrician bumped us, now Dec 13");
   });
 
+  it("never calls a slip ahead of plan in the reply", () => {
+    const turn = sanitizeTurn({ reply: "Updated it to Dec 13, now ahead of its original date.", milestones: [{ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", due: "2026-12-13" }] }, TODAY);
+    const r = reconcileTurn(turn, program, "now finishing Dec 13", TODAY);
+    expect(r.reply).not.toMatch(/ahead/);
+    expect(r.reply).toMatch(/at risk/);
+  });
+
   it("keeps the model's own note", () => {
     const r = reconcileTurn(t({ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", due: "2026-12-13", note: "Electrician rebooked." }), program, "now Dec 13", TODAY);
     expect(r.milestones[0].note).toBe("Electrician rebooked.");

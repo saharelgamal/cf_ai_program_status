@@ -305,6 +305,7 @@ export function reconcileTurn(turn: TurnResult, p: ProgramSnapshot, userText: st
     return close?.kind === kind ? close.id : id && !ids.has(id) ? undefined : id;
   };
   const saysOnTrack = /\b(?:still|remains?|stays?|back)\s+on\s+track\b|\bno impact\b/i.test(userText);
+  const slips: string[] = [];
   const milestones = turn.milestones.map((m) => {
     const id = resolve("milestone", p.milestones, m.id, m.name);
     const before = p.milestones.find((x) => x.id === id);
@@ -312,6 +313,7 @@ export function reconcileTurn(turn: TurnResult, p: ProgramSnapshot, userText: st
     const status = m.status ?? before?.status;
     // A date pushed later is a slip: don't leave it "on track" unless the writer says it still is.
     const slipped = before?.due && m.due && m.due > before.due && (status === "on_track" || status === "ahead") && !saysOnTrack;
+    if (slipped && due) slips.push(`${before.name} moved to ${due}, later than planned, so it is now at risk`);
     return { ...m, id, ...(slipped && due ? { status: "at_risk" as const } : {}) };
   });
   // A changed milestone with no new note would keep a stale one: use the writer's own words instead.
@@ -327,9 +329,14 @@ export function reconcileTurn(turn: TurnResult, p: ProgramSnapshot, userText: st
   }
   // The model sometimes says it noted a risk but leaves "risks" empty. Keep the writer's own words as the risk.
   const missed = turn.risks.length ? [] : missedRisks(userText, p, speaker);
+  // Keep the reply in line with the tracker: a slip must not be called "ahead", and it should say it is at risk.
+  let reply = turn.reply;
+  if (slips.length && /\b(ahead|early|earlier)\b/i.test(reply)) reply = `${slips.join(". ")}.`;
+  else if (slips.length && !/\bat risk\b/i.test(reply)) reply = `${reply} ${slips.join(". ")}.`;
+  if (missed.length) reply = `${reply} Recorded a new risk: ${missed.map((r) => r.description).join("; ")}.`;
   return {
     ...turn,
-    reply: missed.length ? `${turn.reply} Recorded a new risk: ${missed.map((r) => r.description).join("; ")}.` : turn.reply,
+    reply,
     milestones,
     risks: [...missed, ...turn.risks].map((r) => ({ ...r, id: resolve("risk", p.risks.map((x) => ({ id: x.id, name: x.description })), r.id, r.description) })),
     dependencies: turn.dependencies.map((d) => ({ ...d, id: resolve("dependency", p.dependencies.map((x) => ({ id: x.id, name: x.description })), d.id, d.description) })),
