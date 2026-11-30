@@ -7,7 +7,7 @@ BASE="${1:-http://localhost:8787}"
 post() { curl -sf -X POST "$BASE$1" -H 'content-type: application/json' -d "$2"; }
 get()  { curl -sf "$BASE$1"; }
 
-ID=$(post /api/programs '{"name":"EU edge capacity expansion"}' | jq -r .id)
+ID=$(post /api/programs '{"name":"Europe Edge Capacity Expansion"}' | jq -r .id)
 echo "program: $ID"
 
 post "/api/programs/$ID/updates" '{"author":"Priya","text":"Network - Canary rollout: done in 3 PoPs. DC ops - EU racks: due 2026-12-01."}' >/dev/null
