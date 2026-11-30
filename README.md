@@ -103,7 +103,7 @@ The demo is written straight to the tracker, so it costs no AI calls. Open it ag
 
 ## Try it
 
-1. Look around the demo, then create your own program (for example "EU edge capacity expansion").
+1. Look around the demo, then create your own program (for example "Europe Edge Capacity Expansion").
 2. Type your name in **Posting as** and post updates. Every update, and every tracker item it changes, records who posted it. For example:
    Name the team or component with each milestone, and say the original date when one moves:
    - `Network - Canary rollout is done in 3 PoPs. DC ops - FRA rack install is due 2026-12-15.`

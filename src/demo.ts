@@ -109,5 +109,5 @@ export function demoProgram(now: Date = new Date()): DemoProgram {
       "Marked optics delivery off track and recorded a high risk with its mitigation. This makes the program RED."),
   ];
 
-  return { name: "EU edge capacity expansion (demo)", milestones, risks, dependencies, messages };
+  return { name: "Europe Edge Capacity Expansion", milestones, risks, dependencies, messages };
 }

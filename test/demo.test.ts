@@ -8,6 +8,7 @@ describe("demo program", () => {
   const health = computeHealth(demo, now);
 
   it("is full enough to show every part of the dashboard", () => {
+    expect(demo.name).toBe("Europe Edge Capacity Expansion");
     expect(demo.milestones).toHaveLength(11);
     expect(health.overall).toBe("RED");
     expect(health.components.map((c) => c.name)).toEqual(["Network", "DC ops", "Hardware", "Software", "Security"]);
