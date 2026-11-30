@@ -123,6 +123,7 @@ How to work:
    Any worry about something that could go wrong ("worried", "could delay", "might slip", "concern") is a risk:
    add it to "risks" as a new risk with no id, with what the writer is doing about it as the mitigation.
    One message can change several items: record every one of them.
+   For every milestone you change, set "note" to one short line on where it stands now, with the reason for any slip.
 4. A good update says what changed, the owner, the date, and for anything slipping, why and the recovery plan.
    If something important is missing, ask one or two short follow-up questions. Otherwise just confirm what you recorded.
 5. Keep the reply under 80 words, plain text, friendly and direct. Describe only what you put in the JSON.
@@ -313,6 +314,12 @@ export function reconcileTurn(turn: TurnResult, p: ProgramSnapshot, userText: st
     const slipped = before?.due && m.due && m.due > before.due && (status === "on_track" || status === "ahead") && !saysOnTrack;
     return { ...m, id, ...(slipped && due ? { status: "at_risk" as const } : {}) };
   });
+  // A changed milestone with no new note would keep a stale one: use the writer's own words instead.
+  if (milestones.length === 1 && !milestones[0].note?.trim()) {
+    const before = p.milestones.find((x) => x.id === milestones[0].id);
+    const changed = before && ((milestones[0].due && milestones[0].due !== before.due) || (milestones[0].status && milestones[0].status !== before.status));
+    if (changed) milestones[0] = { ...milestones[0], note: noteFrom(userText) };
+  }
   const datesInUpdate = [...new Set(normalizeDates(userText, today).match(DATE_RE) ?? [])];
   if (milestones.length === 1 && !milestones[0].due && milestones[0].status !== "done" && datesInUpdate.length === 1 &&
       milestones[0].originalDue !== datesInUpdate[0]) {
@@ -327,6 +334,13 @@ export function reconcileTurn(turn: TurnResult, p: ProgramSnapshot, userText: st
     risks: [...missed, ...turn.risks].map((r) => ({ ...r, id: resolve("risk", p.risks.map((x) => ({ id: x.id, name: x.description })), r.id, r.description) })),
     dependencies: turn.dependencies.map((d) => ({ ...d, id: resolve("dependency", p.dependencies.map((x) => ({ id: x.id, name: x.description })), d.id, d.description) })),
   };
+}
+
+/** The writer's update as a one-line milestone note. */
+export function noteFrom(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim().replace(/^[\w ]{1,20}\s+-\s+/, "");
+  const cut = line.length > 200 ? `${line.slice(0, 197).replace(/\s+\S*$/, "")}...` : line;
+  return cut.charAt(0).toUpperCase() + cut.slice(1);
 }
 
 const RISK_CUE = /\b(risk|worr(?:y|ied)|concern(?:ed)?|could (?:delay|slip|add|block|push|hit)|might (?:delay|slip|add|block|push|hit)|may (?:delay|slip|block))\b/i;

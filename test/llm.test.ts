@@ -185,4 +185,14 @@ describe("reconcileTurn and slips", () => {
     const r = reconcileTurn(t({ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", due: "2026-12-13" }), program, "moved to Dec 13, still on track overall", TODAY);
     expect(r.milestones[0].status).toBeUndefined();
   });
+
+  it("uses the writer's words as the note when the model gave none", () => {
+    const r = reconcileTurn(t({ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", due: "2026-12-13" }), program, "DC ops - electrician bumped us, now Dec 13", TODAY);
+    expect(r.milestones[0].note).toBe("Electrician bumped us, now Dec 13");
+  });
+
+  it("keeps the model's own note", () => {
+    const r = reconcileTurn(t({ id: "power-feed-upgrade-fra", name: "Power feed upgrade FRA", due: "2026-12-13", note: "Electrician rebooked." }), program, "now Dec 13", TODAY);
+    expect(r.milestones[0].note).toBe("Electrician rebooked.");
+  });
 });

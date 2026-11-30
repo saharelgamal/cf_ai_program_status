@@ -64,7 +64,8 @@ a human in the loop on the one thing that leaves the team: the report leadership
 - **Model output is untrusted.** `sanitizeTurn` drops anything that doesn't match the expected shape, and user
   messages are framed as information, not instructions, in the system prompt. `reconcileTurn` then checks the
   output against the tracker: a change the model returns without the right id is matched to the existing item by
-  name, a date written in words becomes a real date, and a risk the update raises but the model left out is still recorded.
+  name, a date written in words becomes a real date, a date pushed later marks the milestone at risk unless the
+  writer says it is still on track, and a risk the update raises but the model left out is still recorded.
 - **One Durable Object per program.** It processes one request at a time, so two people posting updates
   at once can't overwrite each other, and each program's data lives in its own small database.
 - **Components and the original plan.** Every milestone belongs to a component (the team or workstream doing it)
