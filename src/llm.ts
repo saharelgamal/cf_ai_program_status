@@ -437,6 +437,9 @@ Top risks: up to three bullet lines with component, owner and mitigation.
 Asks: decisions or help needed from leadership, as bullet lines, or "- None".
 Needs an update: the stale items, or "- None".
 
+Put each heading on its own line, exactly as written above and ending with a colon. Start every bullet line with "- ".
+No markdown: no asterisks, no # headings, no tables. The app lays the report out as a formatted document and a PDF.
+
 Use only facts from above. Do not invent dates, owners, numbers or causes.`;
 }
 

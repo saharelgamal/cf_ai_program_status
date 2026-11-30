@@ -135,7 +135,7 @@ function render(state) {
   renderMilestones(state);
   renderUpdates(state.messages, state.people);
   renderMessages(state.messages);
-  renderReport(state.reports[0]);
+  renderReport(state.reports[0], state);
   $("schedule").checked = Boolean(state.weeklySchedule);
   $("schedule-note").textContent = state.weeklySchedule
     ? `Next report: ${new Date(state.weeklySchedule).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
@@ -636,7 +636,68 @@ function renderMessages(messages) {
 
 // ---- Weekly report ------------------------------------------------------------
 
-function renderReport(report) {
+/** The report as a formatted document: components at a glance, then each section of the text. */
+function reportDocument(report, state) {
+  const doc = el("article", null, "report-doc");
+  const head = el("header", null, "doc-head");
+  const titles = el("div");
+  titles.append(
+    el("h4", state.name, "doc-title"),
+    el("p", `Weekly status report · ${new Date(report.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`, "muted small"),
+  );
+  head.append(titles);
+  const overall = report.health?.overall ?? report.document?.overall;
+  if (overall) head.append(el("span", overall, `pill big ${overall}`));
+  doc.append(head);
+
+  const comps = report.health?.components ?? [];
+  if (comps.length) {
+    doc.append(el("h5", "Components at a glance"));
+    const table = el("table", null, "doc-table");
+    const hr = el("tr");
+    for (const h of ["Component", "Health", "Milestones done", "Slipped vs plan"]) hr.append(el("th", h));
+    table.append(hr);
+    for (const c of comps) {
+      const tr = el("tr");
+      const rag = el("td");
+      rag.append(el("span", c.rag, `pill ${c.rag}`));
+      tr.append(el("td", c.name), rag, el("td", c.milestones ? `${c.done} of ${c.milestones}` : "None yet"), el("td", String(c.slipped)));
+      table.append(tr);
+    }
+    doc.append(table);
+  }
+
+  for (const section of report.document?.sections ?? []) {
+    if (section.title) doc.append(el("h5", section.title));
+    for (const block of section.blocks) {
+      if (block.kind === "bullets") {
+        const ul = el("ul");
+        for (const item of block.items) ul.append(el("li", item));
+        doc.append(ul);
+      } else {
+        const p = el("p");
+        if (block.label) {
+          p.append(el("strong", block.label));
+          if (block.rag) p.append(document.createTextNode(" "), el("span", block.rag, `pill ${block.rag}`));
+          p.append(el("br"));
+        }
+        p.append(document.createTextNode(block.text));
+        doc.append(p);
+      }
+    }
+  }
+  return doc;
+}
+
+/** A link that downloads the report as a PDF, built by the Worker. */
+function pdfLink(report, label) {
+  const a = el("a", label, "button-link");
+  a.href = `/api/programs/${programId}/reports/${encodeURIComponent(report.id)}/pdf`;
+  a.setAttribute("download", "");
+  return a;
+}
+
+function renderReport(report, state) {
   const box = $("report");
   // Don't redraw an open review form on every refresh, or the reviewer's edits would be lost.
   const key = report ? `${report.id}:${report.status}` : "none";
@@ -663,6 +724,9 @@ function renderReport(report) {
 
   if (report.status === "awaiting_approval") {
     box.append(el("p", "Review the draft. You can edit it before approving; your edited text becomes the final report.", "muted small"));
+    const preview = el("details", null, "doc-preview");
+    preview.append(el("summary", "Preview the formatted report"), reportDocument(report, state));
+    box.append(preview);
     const form = el("form", null, "review-form");
     const text = el("textarea");
     text.value = report.draft || "";
@@ -676,7 +740,7 @@ function renderReport(report) {
     approve.type = "button";
     const changes = el("button", "Request changes", "secondary");
     changes.type = "button";
-    row.append(approve, changes);
+    row.append(approve, changes, pdfLink(report, "Download draft PDF"));
     form.append(text, reviewer, note, row);
     box.append(form);
 
@@ -700,10 +764,12 @@ function renderReport(report) {
   }
 
   if (report.status === "approved") {
-    box.append(el("p", `Approved by ${report.reviewer}.`, "small"), el("div", report.final, "report-text"));
+    const bar = el("div", null, "row doc-bar");
+    bar.append(el("span", `Approved by ${report.reviewer}.`, "small"), pdfLink(report, "Download PDF"));
+    box.append(bar, reportDocument(report, state));
   } else {
     if (report.reviewNote) box.append(el("p", report.reviewNote, "small"));
-    if (report.draft) box.append(el("div", report.draft, "report-text"));
+    if (report.draft) box.append(reportDocument(report, state));
   }
 }
 

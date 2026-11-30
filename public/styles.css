@@ -184,6 +184,25 @@ tr.group td { padding-top: 12px; background: var(--soft); }
 .report-text { white-space: pre-wrap; background: var(--soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; }
 .review-form { display: flex; flex-direction: column; gap: 8px; }
 #report textarea { min-height: 260px; font-size: 13px; }
+.button-link { display: inline-block; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); color: var(--text);
+  text-decoration: none; font-weight: 600; font-size: 13px; background: var(--card); }
+.button-link:hover { border-color: var(--accent); }
+.doc-bar { justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.report-doc { border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; background: var(--card); max-width: 860px; }
+.report-doc .doc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  border-bottom: 2px solid var(--border); padding-bottom: 10px; margin-bottom: 4px; }
+.report-doc .doc-title { font-size: 18px; margin: 0 0 2px; }
+.report-doc .doc-head p { margin: 0; }
+.report-doc h5 { font-size: 13.5px; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.report-doc p { margin: 0 0 10px; font-size: 13.5px; }
+.report-doc ul { margin: 0 0 10px; padding-left: 20px; font-size: 13.5px; }
+.report-doc li { margin: 2px 0; }
+.pill.big { font-size: 14px; padding: 4px 12px; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 6px; }
+.doc-table th { text-align: left; color: var(--muted); font-weight: 600; background: var(--soft); }
+.doc-table th, .doc-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.doc-preview { margin: 8px 0 12px; }
+.doc-preview summary { cursor: pointer; font-size: 13px; color: var(--blue); margin-bottom: 8px; }
 
 /* ---- What the last update changed ---- */
 .changes { border: 1px solid color-mix(in srgb, var(--blue) 40%, var(--border)); background: color-mix(in srgb, var(--blue) 8%, var(--card));

@@ -59,6 +59,10 @@ After the first version was on GitHub, I tried it and asked for changes:
 
 After the app was live, I asked the assistant to test it with the real model and fix what it got wrong.
 
+> I need to change the name from EU edge capacity expansion (demo) to Europe Edge Capacity Expansion (upper case all words)
+
+> ok - i want the report to be properly formatted and available to download as a PDF ?
+
 ## 2. Task brief given to the coding assistant
 
 From the job posting's optional assignment:
@@ -115,6 +119,12 @@ These were the assistant's proposals, kept in the final code:
   milestone at risk, unless the writer says it is still on track. When the model gives no new note for a changed
   milestone, the writer's own words become its note, so the tracker never shows an outdated one.
   The chat reply is checked too, so a slip is never described as ahead of plan.
+- The report is shown as a formatted document and can be downloaded as a PDF. The model still writes plain text,
+  so a reviewer can edit it in a text box; `parseReport` turns that text into headings, coloured component
+  labels and bullets for the screen and the PDF. The report prompt asks for each heading on its own line ending
+  in a colon, bullets starting with "- " and no markdown. The PDF is built inside the Worker with pdf-lib, so it
+  needs no headless browser, paid service or API key, and each report keeps a snapshot of the tracker so its PDF
+  shows the milestones, risks and dependencies as they were when it was drafted.
 
 ## 4. Prompts the app sends to the LLM at runtime
 

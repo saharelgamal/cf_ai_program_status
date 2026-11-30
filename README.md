@@ -93,6 +93,10 @@ across five teams, so every part of the screen has something to show:
 - **Timeline:** every milestone's original date against its current date, with the slip in days and a today line.
 - **Risks by severity**, **dependencies** with how late or how soon each one is due, the **milestones** table,
   **recent updates** with each poster's team and assignments, and the **weekly report** for review.
+- **Formatted report and PDF:** the report shows as a document with an overall colour, a components-at-a-glance
+  table, a section per heading and a coloured label per component. **Download PDF** gives the same report with
+  the milestones, open risks and dependencies as they stood when it was drafted. A draft can be previewed and
+  downloaded before approval; the PDF says whether it is approved and by whom.
 - The **status chat** stays beside the dashboard. Each update redraws the dashboard at once, says what it
   changed ("FRA rack install: at risk → done", "Overall health: RED → AMBER") and highlights those items.
 - **Milestone status:** on track, ahead of schedule, at risk, off track or done. A milestone is marked done only
@@ -112,7 +116,7 @@ The demo is written straight to the tracker, so it costs no AI calls. Open it ag
 3. Watch the **Status updates** table fill in each poster's team and assignments, and the tracker update: milestones are grouped by component, each with its own health colour, and slipped
    dates show the original plan date. Answer the agent's follow-up questions.
 4. Click **Draft report now**. The draft gives a status for each component, then the overall position against
-   the original plan. Edit it if you like, enter a reviewer name and **Approve**.
+   the original plan. Edit it if you like, enter a reviewer name and **Approve**, then click **Download PDF**.
 5. Tick **Every Monday 9 AM** to have the report drafted on a schedule.
 
 ## Deploy
@@ -161,6 +165,7 @@ bash scripts/smoke.sh     # end to end: updates → health → Workflow draft �
 | GET | `/api/programs/:id` | Chat, tracker, health and recent reports |
 | POST | `/api/programs/:id/updates` | Post a status update `{ author, text }` |
 | POST | `/api/programs/:id/reports` | Draft this week's report (starts the Workflow) |
+| GET | `/api/programs/:id/reports/:reportId/pdf` | The report as a PDF download |
 | POST | `/api/programs/:id/reports/:reportId/review` | `{ approved, reviewer, note, editedText }`, sent to the paused Workflow |
 | POST | `/api/programs/:id/schedule` | `{ enabled }` turns the Monday report on or off |
 
@@ -172,6 +177,8 @@ src/program.ts    Durable Object: state in SQLite, chat turns, scheduling
 src/workflow.ts   Workflow: draft, wait for approval, record
 src/llm.ts        Prompts, Workers AI calls, output validation, offline mock
 src/demo.ts       The demo program shown on the first visit
+src/report.ts     Turns the report text into sections, labelled paragraphs and bullets (screen and PDF)
+src/pdf.ts        Builds the PDF in the Worker with pdf-lib: no browser, paid service or API key
 src/status.ts     Data types, the health rules per program and per component, and the plan comparison (unit tested)
 public/           Dashboard and chat UI (plain HTML, CSS and JavaScript)
 test/             Unit tests (Vitest)

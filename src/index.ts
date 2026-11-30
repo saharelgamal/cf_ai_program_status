@@ -2,6 +2,7 @@
 // Static files in ./public (the chat UI) are served by Workers Static Assets before this code runs.
 
 import type { ReviewInput } from "./program";
+import { buildReportPdf, pdfFileName } from "./pdf";
 
 export { ProgramRoom } from "./program";
 export { WeeklyReportWorkflow } from "./workflow";
@@ -59,6 +60,21 @@ export default {
       // Draft this week's report now (starts the Workflow).
       if (method === "POST" && rest === "/reports") {
         return json(await program.startReport("manual"), 202);
+      }
+
+      // Download a report as a PDF: the formatted report plus the tracker tables.
+      const pdf = rest.match(/^\/reports\/([\w-]+)\/pdf$/);
+      if (method === "GET" && pdf) {
+        const found = await program.reportForPdf(pdf[1]);
+        if (!found || !(found.report.final || found.report.draft)) return json({ error: "That report has no text yet." }, 404);
+        const bytes = await buildReportPdf(found.name, found.report);
+        return new Response(bytes, {
+          headers: {
+            "content-type": "application/pdf",
+            "content-disposition": `attachment; filename="${pdfFileName(found.name, found.report)}"`,
+            "cache-control": "no-store",
+          },
+        });
       }
 
       // Approve or request changes on a draft (sends an event to the paused Workflow).

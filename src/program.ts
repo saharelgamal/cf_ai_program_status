@@ -7,6 +7,7 @@ import { DurableObject } from "cloudflare:workers";
 import { computeHealth, nextMondayMorning, GENERAL, roster, teamOf, type Dependency, type Person, type Health, type Milestone, type ProgramSnapshot, type Risk } from "./status";
 import { demoProgram } from "./demo";
 import { idFor, runTurn, type ChatMessage, type MilestoneChange, type TurnResult } from "./llm";
+import { parseReport, type ReportDocument } from "./report";
 
 export type ReportStatus = "drafting" | "awaiting_approval" | "approved" | "changes_requested" | "expired" | "failed";
 
@@ -20,9 +21,14 @@ export interface Report {
   final: string | null;
   reviewer: string | null;
   reviewNote: string | null;
+  /** The tracker as it was when the draft was written, for the report's tables. */
+  snapshot?: ProgramSnapshot;
   createdAt: string;
   updatedAt: string;
 }
+
+/** A report as the dashboard gets it: the text also comes parsed into sections, for display. */
+export type ReportView = Report & { document: ReportDocument | null };
 
 export interface ReviewInput {
   approved: boolean;
@@ -38,7 +44,7 @@ export interface ProgramState extends ProgramSnapshot {
   health: Health;
   /** Each person's team and assignments, worked out from the tracker. */
   people: Person[];
-  reports: Report[];
+  reports: ReportView[];
   weeklySchedule: string | null; // ISO time of the next scheduled report, or null
 }
 
@@ -240,7 +246,8 @@ export class ProgramRoom extends DurableObject<Env> {
       reports: this.sql
         .exec<{ data: string }>("SELECT data FROM reports ORDER BY created_at DESC LIMIT 10")
         .toArray()
-        .map((r) => JSON.parse(r.data) as Report),
+        .map((r) => JSON.parse(r.data) as Report)
+        .map((r) => ({ ...r, snapshot: undefined, document: r.final || r.draft ? parseReport(r.final ?? r.draft ?? "") : null })),
       weeklySchedule: this.getMeta("weeklySchedule"),
     };
   }
@@ -292,6 +299,12 @@ export class ProgramRoom extends DurableObject<Env> {
   }
 
   /** Checks that a report is waiting for review before the Worker sends the reviewer's decision to the Workflow. */
+  /** The program name and one report, for the PDF download. */
+  async reportForPdf(reportId: string): Promise<{ name: string; report: Report } | null> {
+    const report = this.getReport(reportId);
+    return report ? { name: this.snapshot().name, report } : null;
+  }
+
   async canReview(reportId: string): Promise<boolean> {
     return this.getReport(reportId)?.status === "awaiting_approval";
   }
@@ -332,7 +345,7 @@ export class ProgramRoom extends DurableObject<Env> {
   async saveDraft(reportId: string, draft: string, health: Health): Promise<void> {
     const report = this.getReport(reportId);
     if (!report) return;
-    this.saveReport({ ...report, status: "awaiting_approval", draft, health });
+    this.saveReport({ ...report, status: "awaiting_approval", draft, health, snapshot: this.snapshot() });
     this.addMessage("assistant", "agent", `This week's report draft is ready (${health.overall}). It needs a reviewer's approval before it's final.`);
   }
 
